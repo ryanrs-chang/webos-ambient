@@ -16,6 +16,8 @@ import { clampDt, type Daypart, type EffectKind, type Effects, type Rng } from "
 
 /** The id of the theme in src/themes/cinematic.ts that owns this engine. */
 export const CINEMATIC_THEME_ID = "cinematic";
+/** The cat theme (src/themes/cat.ts) sits over the same scene. */
+export const CAT_THEME_ID = "cat";
 
 /** The scene is laid out on this canvas; the renderer scales it to the real one. */
 export const DESIGN_W = 1920;
@@ -101,12 +103,12 @@ export interface EffectPlan {
 }
 
 /**
- * One effects engine draws at a time. The cinematic theme draws its own scene (which has its own shooting star, so
+ * One effects engine draws at a time. The cinematic and cat themes draw the cinematic scene (which has its own shooting star, so
  * no meteors); it is off when `still` is set (reduced motion, ?freeze=1) rather than frozen on one frame. Every
  * other theme keeps the regular particles, which have their own gates.
  */
 export function effectPlan(themeId: string, still: boolean): EffectPlan {
-  if (themeId !== CINEMATIC_THEME_ID) return { engine: "particles", meteors: true };
+  if (themeId !== CINEMATIC_THEME_ID && themeId !== CAT_THEME_ID) return { engine: "particles", meteors: true };
   return { engine: still ? "off" : "cinematic", meteors: false };
 }
 
@@ -324,6 +326,9 @@ export interface Shoot {
   peak: number;
 }
 
+/** Something in the sky that a theme may react to. */
+export type SkyEvent = "bolt" | "shoot";
+
 export type BoltPath = Array<[number, number]>;
 
 export interface Storm {
@@ -356,6 +361,8 @@ export interface CineScene {
   storm: Storm | null;
   /** The full-screen flash right now, 0..ALPHA_CAP.flash x intensity. */
   flashLevel: number;
+  /** What started during the last step: set for that one step only. A scene never has both bolts and shooting stars. */
+  event: SkyEvent | null;
 }
 
 interface CloudDef {
@@ -598,6 +605,7 @@ export function createCineScene(kind: EffectKind, daypart: Daypart, rng: Rng, in
         ? { untilNextMs: between(rng, LIGHTNING_MIN_MS, LIGHTNING_MAX_MS), activeMs: null, paths: [] }
         : null,
     flashLevel: 0,
+    event: null,
   };
   updateCelestial(scene, 0);
   return scene;
@@ -729,6 +737,7 @@ function updateCelestial(s: CineScene, dtMs: number): void {
  */
 export function stepCine(s: CineScene, dtMs: number, rng: Rng): CineScene {
   s.tMs += dtMs;
+  s.event = null;
   const dt = dtMs / 1000;
   const t = s.tMs / 1000;
   const gust = gustLevel(t);
@@ -779,12 +788,18 @@ export function stepCine(s: CineScene, dtMs: number, rng: Rng): CineScene {
     }
   }
 
-  if (s.shoot) stepShoot(s.shoot, dtMs, rng, s.intensity);
-  s.flashLevel = s.storm ? stepStorm(s.storm, dtMs, rng) * s.intensity : 0;
+  if (s.shoot && stepShoot(s.shoot, dtMs, rng, s.intensity)) s.event = "shoot";
+  s.flashLevel = 0;
+  if (s.storm) {
+    s.flashLevel = stepStorm(s.storm, dtMs, rng) * s.intensity;
+    // A bolt that started in this step is still at 0 ms.
+    if (s.storm.activeMs === 0) s.event = "bolt";
+  }
   return s;
 }
 
-function stepShoot(sh: Shoot, dtMs: number, rng: Rng, intensity: number): void {
+/** Returns true on the step a shooting star starts. */
+function stepShoot(sh: Shoot, dtMs: number, rng: Rng, intensity: number): boolean {
   if (sh.active) {
     sh.t += dtMs / 1000;
     sh.x += (sh.vx * dtMs) / 1000;
@@ -806,7 +821,9 @@ function stepShoot(sh: Shoot, dtMs: number, rng: Rng, intensity: number): void {
     sh.dur = between(rng, 0.7, 1.1);
     sh.len = between(rng, 190, 300);
     sh.peak = ALPHA_CAP.shoot * intensity;
+    return true;
   }
+  return false;
 }
 
 /** Returns the flash level (before intensity) for this step. */
@@ -1152,7 +1169,7 @@ interface Layer {
  * the scene for this weather, "none" stops and clears. Only the scene's own id and intensity matter (rain at dusk
  * does not restart), ~30 fps, dt clamped, paused while the page is hidden.
  */
-export function startCinematic(canvas: HTMLCanvasElement): Effects {
+export function startCinematic(canvas: HTMLCanvasElement, onEvent?: (event: SkyEvent) => void): Effects {
   const ctx = canvas.getContext("2d");
   let layers: Layer[] = [];
   let key = "none";
@@ -1172,6 +1189,8 @@ export function startCinematic(canvas: HTMLCanvasElement): Effects {
     last = ts;
     for (const layer of layers) {
       stepCine(layer.scene, dt, Math.random);
+      // A scene that is fading out stays quiet: only the current weather reports.
+      if (layer.target === 1 && layer.scene.event) onEvent?.(layer.scene.event);
       const dir = layer.target === 1 ? 1 : -1;
       layer.fade = Math.min(1, Math.max(0, layer.fade + (dir * dt) / FADE_MS));
     }

@@ -20,12 +20,14 @@ import {
   isDevMode,
   isReducedMotion,
   mountDevPanel,
+  parseCatEager,
   parseFx,
   readFancy,
   readForceMotion,
   writeFancy,
   writeForceMotion,
 } from "./devpanel";
+import { catMetrics, startCat } from "./effects/cat";
 import { effectPlan, startCinematic } from "./effects/cinematic";
 import { startMeteors } from "./effects/meteors";
 import { type Daypart, type EffectKind, effectIntensity, startEffects } from "./effects/particles";
@@ -65,8 +67,10 @@ const effectsCanvas = byId("effects") as HTMLCanvasElement;
 effectsCanvas.width = window.innerWidth;
 effectsCanvas.height = window.innerHeight;
 const effects = startEffects(effectsCanvas);
+// The cat theme's cat, on its own canvas inside #content; it reacts to what the cinematic scene does in the sky.
+const catFx = startCat({ eager: parseCatEager(location) });
 // The cinematic theme draws on the same canvas instead of `effects`; see syncEffects (one engine at a time).
-const cinematicFx = startCinematic(effectsCanvas);
+const cinematicFx = startCinematic(effectsCanvas, (event) => catFx.notify(event));
 const meteorsLayer = byId("meteors");
 
 const launch = parseLaunchParams(window.PalmSystem?.launchParams, location.search);
@@ -257,6 +261,32 @@ function syncEffects(): void {
   if (plan.engine === "cinematic") cinematicFx.setWeather(kind, daypart, intensity);
   if (plan.meteors) meteors.setWeather(kind, daypart, intensity);
   else meteors.setWeather("none", "night");
+  catFx.setStill(reducedMotion() || freeze.frozen);
+  catFx.setWeather(kind, daypart);
+}
+
+/**
+ * The bundled font loads after the first render. Until then the clock is laid out in a fallback font, and an act
+ * started on those measurements would keep them to its end: the cat waits for the font.
+ */
+let fontsReady = false;
+
+/**
+ * Hands the cat the canvas just drawn and where the clock is on it; (null, null) under any other theme. Layout
+ * offsets, not getBoundingClientRect: #content is scaled and translated while a theme enters.
+ */
+function syncCat(): void {
+  if (!fontsReady) return;
+  const canvas = content.querySelector<HTMLCanvasElement>(".t-cat__canvas");
+  const [a, b, c, d] = content.querySelectorAll<HTMLElement>(".t-cat__time .digit");
+  const colon = content.querySelector<HTMLElement>(".t-cat__time .colon");
+  const base = content.querySelector<HTMLElement>(".t-cat__base");
+  if (!canvas || !d || !colon || !base) {
+    catFx.attach(null, null);
+    return;
+  }
+  const box = (el: HTMLElement) => ({ left: el.offsetLeft, width: el.offsetWidth });
+  catFx.attach(canvas, catMetrics([a, b, c, d].map(box), box(colon), base.offsetTop));
 }
 
 function render(force = false): void {
@@ -274,12 +304,14 @@ function render(force = false): void {
     indoor,
     anim: { prevTime: lastTime, enter },
   });
+  if (lastTime !== null && lastTime !== time) catFx.minuteChanged();
   lastTime = time;
   // innerHTML restarted every looping animation; put them back on their old phase.
   if (!freeze.frozen) syncLoops(content);
   document.documentElement.style.setProperty("--dim", String(prefs.brightness));
   syncBackdrop();
   syncEffects();
+  syncCat();
   placeStage();
 }
 
@@ -420,6 +452,11 @@ function onHaEntities(entities: Entities): void {
 }
 
 tickMinute();
+// After the first render, so the font it needs is already loading.
+void document.fonts.ready.then(() => {
+  fontsReady = true;
+  syncCat();
+});
 scheduleRelocation();
 void refreshForecast();
 if (config.haBaseUrl && config.haToken && config.haEntities.length > 0) {

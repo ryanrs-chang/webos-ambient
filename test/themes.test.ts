@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { ambient } from "../src/themes/ambient";
 import { analog } from "../src/themes/analog";
+import { cat } from "../src/themes/cat";
 import { cinematic } from "../src/themes/cinematic";
 import { forecast as forecastTheme } from "../src/themes/forecast";
 import { nextThemeIndex, themeIndex, themes } from "../src/themes/index";
@@ -45,13 +46,14 @@ describe("helpers", () => {
 });
 
 describe("registry", () => {
-  test("themes are ordered minimal, forecast, analog, ambient, cinematic with their zh-TW names", () => {
+  test("themes are ordered minimal, forecast, analog, ambient, cinematic, cat with their zh-TW names", () => {
     expect(themes.map((t) => [t.id, t.name])).toEqual([
       ["minimal", "極簡"],
       ["forecast", "今日預報"],
       ["analog", "指針"],
       ["ambient", "氛圍"],
       ["cinematic", "電影感"],
+      ["cat", "三花貓"],
     ]);
   });
 
@@ -78,6 +80,7 @@ const rootClass: Record<string, string> = {
   analog: "t-analog",
   ambient: "t-ambient",
   cinematic: "t-cinematic",
+  cat: "t-cat",
 };
 
 describe.each(themes.map((t): [string, Theme] => [t.id, t]))("%s theme", (id, theme) => {
@@ -297,6 +300,58 @@ describe("cinematic", () => {
 
   test("is not tinted: no data-kind, so the ambient backdrop stays off", () => {
     expect(cinematic.render(state())).not.toContain("data-kind");
+  });
+});
+
+describe("cat", () => {
+  const html = cat.render(state());
+
+  test("the cat canvas is 1110x441 CSS px over a 370x147 cell backing store, above the digits and click-through", () => {
+    const canvas = html.match(/<canvas [^>]*>/)?.[0] ?? "";
+    expect(canvas).toMatch(/class="t-cat__canvas [^"]*\babsolute\b/);
+    expect(canvas).toMatch(/class="[^"]*\btop-0\b[^"]*\bleft-0\b/);
+    expect(canvas).toMatch(/class="[^"]*\bpointer-events-none\b/);
+    expect(canvas).toContain("[image-rendering:pixelated]");
+    expect(canvas).toContain('width="370" height="147"');
+    expect(canvas).toContain('style="width:1110px;height:441px"');
+  });
+
+  test("the first digit starts 60px in, and the digits' ink top is 201px below the canvas top", () => {
+    // 201px headroom minus the 63px from the 300px line box top to the top of the digits' ink.
+    expect(html).toMatch(/<div class="t-cat__stage relative [^"]*" style="width:1110px;padding:138px 0 0 60px">/);
+  });
+
+  test("the clock is the cinematic one, with a zero-size baseline probe at the end of its line", () => {
+    expect(html).toMatch(
+      /class="t-cat__time text-tv-300 font-extralight leading-none tracking-\[0\.02em\] tabular-nums[^"]*"/,
+    );
+    expect(html).toMatch(
+      /<span class="digit">0<\/span><span class="t-cat__base inline-block h-0 w-0 align-baseline" aria-hidden="true"><\/span><\/div>/,
+    );
+  });
+
+  test("date, weather and indoor readings sit in a column under the digits, not under the bed", () => {
+    const out = cat.render(state({ indoor: { temp: 23.4 } }));
+    const column = out.indexOf("t-cat__info");
+    // As wide as the 735px clock and starting where it starts, so its centre is the digits' centre.
+    expect(out).toMatch(
+      /class="t-cat__info flex w-fit min-w-\[735px\] flex-col items-center [^"]*" style="margin-left:60px">/,
+    );
+    expect(column).toBeGreaterThan(out.indexOf("</canvas>"));
+    for (const hook of ["t-cat__date", "t-cat__weather", 'class="indoor']) {
+      expect(out.indexOf(hook)).toBeGreaterThan(column);
+    }
+  });
+
+  test("the weather line reads like the cinematic one, with its own hooks", () => {
+    expect(text(html)).toContain("Testville 16° 陰 · 16°–19°");
+    for (const part of ["weather", "place", "temp", "label", "range"]) expect(html).toContain(`t-cat__${part}`);
+    expect(html).not.toContain("t-cinematic");
+  });
+
+  test("is content-sized (the relocation moves it) and not tinted", () => {
+    expect(html).not.toMatch(/\b(fixed|w-screen|h-screen|w-full|h-full)\b/);
+    expect(html).not.toContain("data-kind");
   });
 });
 

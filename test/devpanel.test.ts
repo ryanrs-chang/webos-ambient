@@ -9,6 +9,7 @@ import {
   FX_OPTIONS,
   isDevMode,
   isReducedMotion,
+  parseCatEager,
   parseFx,
   readFancy,
   readForceMotion,
@@ -19,6 +20,16 @@ import { themes } from "../src/themes";
 import { describeWeather, type Forecast, type WeatherKind } from "../src/weather";
 
 const loc = (protocol: string, hostname: string, search = "") => ({ protocol, hostname, search });
+
+describe("parseCatEager", () => {
+  test("?cat=eager on a dev server only", () => {
+    expect(parseCatEager(loc("http:", "localhost", "?cat=eager"))).toBe(true);
+    expect(parseCatEager(loc("http:", "localhost", "?theme=cat"))).toBe(false);
+    expect(parseCatEager(loc("http:", "localhost", "?cat=1"))).toBe(false);
+    expect(parseCatEager(loc("http:", "example.test", "?cat=eager"))).toBe(false);
+    expect(parseCatEager(loc("file:", "", "?cat=eager&dev=1"))).toBe(false);
+  });
+});
 
 describe("isDevMode", () => {
   test("true for http and https on localhost, 127.0.0.1 and ::1", () => {
@@ -55,13 +66,13 @@ describe("buildPanelModel", () => {
   test("one entry per theme with its id and name, only the current one active", () => {
     const model = buildPanelModel(themes, 2);
     expect(model).toHaveLength(themes.length);
-    expect(model.map((m) => m.id)).toEqual(["minimal", "forecast", "analog", "ambient", "cinematic"]);
-    expect(model.map((m) => m.name)).toEqual(["極簡", "今日預報", "指針", "氛圍", "電影感"]);
-    expect(model.map((m) => m.active)).toEqual([false, false, true, false, false]);
+    expect(model.map((m) => m.id)).toEqual(["minimal", "forecast", "analog", "ambient", "cinematic", "cat"]);
+    expect(model.map((m) => m.name)).toEqual(["極簡", "今日預報", "指針", "氛圍", "電影感", "三花貓"]);
+    expect(model.map((m) => m.active)).toEqual([false, false, true, false, false, false]);
   });
 
-  test("the cinematic theme gets its own button, last, and can be the active one", () => {
-    expect(buildPanelModel(themes, 4).map((m) => m.active)).toEqual([false, false, false, false, true]);
+  test("the cinematic and cat themes get their own buttons, last, and can be the active one", () => {
+    expect(buildPanelModel(themes, 4).map((m) => m.active)).toEqual([false, false, false, false, true, false]);
   });
 
   test("an out-of-range index activates nothing", () => {
