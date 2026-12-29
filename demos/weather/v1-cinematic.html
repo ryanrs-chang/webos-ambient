@@ -17,6 +17,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;color:#8a93a0;
 #ui button:focus-visible{outline:2px solid #6f8fbf}
 #fps{position:absolute;left:16px;top:12px;font:20px/1 ui-monospace,Menlo,monospace;color:#4d5562;z-index:50;transition:opacity .4s}
 #hint{position:absolute;right:16px;top:12px;font-size:18px;color:#3b424d;z-index:50}
+body.embed #clock,body.embed #date{display:none}
 body.ui-off #ui,body.ui-off #fps,body.ui-off #hint{opacity:0}
 
 #fx{position:absolute;left:0;top:0;width:1920px;height:1080px}
@@ -145,6 +146,11 @@ function fogSprite(seed){const w=2600,h=360,c=mk(w,h),g=c.getContext('2d'),r=rng
   return c;}
 
 /* ---------- scene state ---------- */
+// ?embed: background for another demo (demos/cat/clock.html): no clock, and the parent page times the events.
+const embed=new URLSearchParams(location.search).has('embed');
+if(embed){document.body.classList.add('embed');addEventListener('message',e=>{
+  if(e.source!==parent)return;
+  if(e.data==='bolt')nextBolt=0;else if(e.data==='shoot')nextShoot=0;else if(KINDS.some(k=>k.id===e.data))Shell.set(e.data);});}
 let kind='',fade=0,wind=0,clouds=[],stars=null,sun=false,moon=false,motes=[],rain=null,snow=null,fog=null;
 let storm=false,shoot=null,nextShoot=0,flash=null,nextBolt=0,bolt=null,splashes=[],T=0;
 
@@ -187,7 +193,7 @@ function setKind(k){
   rain=(k==='rain'||k==='storm')?makeRain(k==='storm'):null;
   snow=(k==='snow')?makeSnow():null;fog=(k==='fog')?makeFog():null;
   storm=(k==='storm');splashes=[];shoot=null;flash=null;bolt=null;
-  nextShoot=T+rr(2,5);nextBolt=T+rr(3,6);
+  nextShoot=embed?Infinity:T+rr(2,5);nextBolt=embed?Infinity:T+rr(3,6);
   motes=sun?Array.from({length:34},()=>({x:rr(0,W),y:rr(0,H),vx:rr(4,12),vy:rr(-10,-3),ph:R()*TAU})):[];
 }
 
@@ -226,7 +232,7 @@ function frame(dt,tAbs){
     if(!shoot&&T>nextShoot){const ang2=rr(.4,.65),sp=rr(900,1300);
       shoot={x:rr(W*.5,W),y:rr(20,H*.3),vx:-Math.cos(ang2)*sp,vy:Math.sin(ang2)*sp,t:0,dur:rr(.7,1.1),len:rr(190,300)};}
     if(shoot){const s=shoot;s.t+=dt;s.x+=s.vx*dt;s.y+=s.vy*dt;const p=s.t/s.dur;
-      if(p>=1){shoot=null;nextShoot=T+rr(6,13);}else{
+      if(p>=1){shoot=null;nextShoot=embed?Infinity:T+rr(6,13);}else{
         const a=Math.sin(Math.PI*p)*.45*fade,n=Math.hypot(s.vx,s.vy),tx=s.x-s.vx/n*s.len,ty=s.y-s.vy/n*s.len;
         const gr=ctx.createLinearGradient(tx,ty,s.x,s.y);gr.addColorStop(0,'rgba(220,232,255,0)');gr.addColorStop(1,'rgba(235,242,255,'+a+')');
         ctx.globalAlpha=1;ctx.strokeStyle=gr;ctx.lineWidth=2;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(s.x,s.y);ctx.stroke();}}
@@ -269,7 +275,7 @@ function frame(dt,tAbs){
     if(!flash&&T>nextBolt){flash={t:0,a:0};bolt=makeBolt();}
     if(flash){flash.t+=dt;const t=flash.t; // double pulse, peak 0.10
       flash.a=t<.06?.10*t/.06:t<.14?.10-.06*(t-.06)/.08:t<.22?.04+.06*(t-.14)/.08:t<.6?.10*Math.max(0,1-(t-.22)/.38):0;
-      if(t>=.6){flash=null;bolt=null;nextBolt=T+rr(7,16);}
+      if(t>=.6){flash=null;bolt=null;nextBolt=embed?Infinity:T+rr(7,16);}
       else{ctx.globalAlpha=flash.a*fade;ctx.fillStyle='rgb(205,218,255)';ctx.fillRect(0,0,W,H);
         if(bolt&&t<.35){const k=Math.min(1,1-(t-.1)/.25);ctx.lineJoin='round';ctx.strokeStyle='rgb(225,232,255)';
           [[9,.12],[2.4,.5]].forEach(([w,a])=>{ctx.globalAlpha=a*Math.max(0,k)*fade;ctx.lineWidth=w;

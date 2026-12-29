@@ -17,6 +17,7 @@ it links the four demos. Each page is a 1920x1080 stage scaled to the window, wi
 | `H` | Hide the buttons, the FPS meter and the hint |
 | `?k=rain` (or `#rain`) | Start on one weather (`clear-day`, `clear-night`, `partly`, `overcast`, `rain`, `storm`, `snow`, `fog`) |
 | `?clean` | Start with the UI hidden |
+| `?embed` (v1 only) | Background mode for `demos/cat/clock.html`: no clock, events timed by the parent page |
 | `?h=14` (v4 only) | Pin the hour of day the sun or moon sits at, instead of the real time |
 
 ## What each one is

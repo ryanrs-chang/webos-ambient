@@ -26,6 +26,11 @@ export function isDevMode(loc: DevLocation): boolean {
   return LOCAL_HOSTS.has(loc.hostname);
 }
 
+/** Dev only: `?cat=eager` makes the cat theme's cat act again and again instead of napping for minutes. */
+export function parseCatEager(loc: DevLocation): boolean {
+  return isDevMode(loc) && new URLSearchParams(loc.search).get("cat") === "eager";
+}
+
 export interface ThemeButton {
   id: string;
   name: string;

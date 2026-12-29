@@ -3,6 +3,7 @@ import {
   ALPHA_CAP,
   BOLT_DURATION_MS,
   boltStrength,
+  CAT_THEME_ID,
   CINEMATIC_THEME_ID,
   type CineScene,
   cineSceneId,
@@ -20,6 +21,7 @@ import {
   MAX_COUNTS,
   SHOOT_MAX_MS,
   SHOOT_MIN_MS,
+  type SkyEvent,
   starAlpha,
   stepCine,
 } from "../src/effects/cinematic";
@@ -448,6 +450,53 @@ describe("schedulers", () => {
   });
 });
 
+describe("sky events", () => {
+  /** Steps for `totalMs`, recording what each step reported and which steps actually started something. */
+  function watch(kind: WeatherKind, daypart: "day" | "night", totalMs: number) {
+    const rng = mulberry32(41);
+    const s = createCineScene(kind, daypart, rng);
+    const events: Array<[number, SkyEvent]> = [];
+    const starts: Array<[number, SkyEvent]> = [];
+    let wasShooting = false;
+    let boltMs: number | null = null;
+    for (let t = 0; t < totalMs; t += STEP) {
+      stepCine(s, STEP, rng);
+      if (s.event) events.push([s.tMs, s.event]);
+      const shooting = s.shoot?.active === true;
+      if (shooting && !wasShooting) starts.push([s.tMs, "shoot"]);
+      wasShooting = shooting;
+      const ms = s.storm?.activeMs ?? null;
+      if (ms !== null && boltMs === null) starts.push([s.tMs, "bolt"]);
+      boltMs = ms;
+    }
+    return { events, starts };
+  }
+
+  test("a new scene has nothing to report", () => {
+    expect(createCineScene("storm", "night", mulberry32(40)).event).toBeNull();
+  });
+
+  test.each([
+    ["storm", "day", "bolt"],
+    ["clear", "night", "shoot"],
+    ["partly", "night", "shoot"],
+  ] as const)("%s %s reports %s on the step it starts, and only then", (kind, daypart, event) => {
+    const { events, starts } = watch(kind, daypart, 5 * 60_000);
+    expect(starts.length).toBeGreaterThan(4);
+    expect(events).toEqual(starts);
+    expect(events.every(([, e]) => e === event)).toBe(true);
+  });
+
+  test("scenes without a storm or a night sky never report anything", () => {
+    for (const kind of KINDS) {
+      for (const daypart of DAYPARTS) {
+        if (kind === "storm" || (daypart === "night" && (kind === "clear" || kind === "partly"))) continue;
+        expect(watch(kind, daypart, 2 * 60_000).events).toEqual([]);
+      }
+    }
+  });
+});
+
 describe("sprite data", () => {
   test("a cloud sprite is 18 overlapping puffs inside its canvas, wider at the middle than the ends", () => {
     for (let variant = 0; variant < 4; variant++) {
@@ -484,6 +533,12 @@ describe("sprite data", () => {
 describe("effectPlan: one engine draws at a time", () => {
   test("the cinematic theme draws its own scene and turns the regular particles and meteors off", () => {
     expect(effectPlan(CINEMATIC_THEME_ID, false)).toEqual({ engine: "cinematic", meteors: false });
+  });
+
+  test("the cat theme sits over the same scene, with the same plan", () => {
+    expect(CAT_THEME_ID).toBe("cat");
+    expect(effectPlan(CAT_THEME_ID, false)).toEqual({ engine: "cinematic", meteors: false });
+    expect(effectPlan(CAT_THEME_ID, true)).toEqual({ engine: "off", meteors: false });
   });
 
   test("every other theme keeps the regular particles and meteors", () => {

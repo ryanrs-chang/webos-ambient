@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>三花貓 天氣劇場</title>
+<style>
+@font-face{font-family:"Ambient Sans";src:url(../../app/fonts/ambient-sans.woff2) format("woff2");font-weight:100 900}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;color:#bdbdbd;font-family:"Ambient Sans","Noto Sans TC","PingFang TC",sans-serif}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden}
+#clock{position:absolute;left:0;width:100%;top:70px;text-align:center;font-size:220px;font-weight:200;line-height:1;font-variant-numeric:tabular-nums}
+#date{position:absolute;left:0;width:100%;top:310px;text-align:center;font-size:36px;font-weight:300;color:#7a7a7a}
+#cat{position:absolute;left:330px;top:396px;width:1260px;height:480px;image-rendering:pixelated}
+.bar{position:absolute;left:0;right:0;display:flex;justify-content:center;gap:12px}
+#scenes{bottom:40px}
+button{font:inherit;font-size:24px;color:#7a7a7a;background:#0b0b0b;border:1px solid #2a2a2a;border-radius:10px;padding:8px 20px;cursor:pointer}
+button.on{color:#ddd;border-color:#777}
+button:focus-visible{outline:2px solid #6b8cae}
+body.clean .bar{display:none}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="clock"></div><div id="date"></div>
+  <canvas id="cat" width="210" height="80"></canvas>
+  <div class="bar" id="scenes"></div>
+</div>
+<script src="shared.js"></script>
+<script src="actor.js"></script>
+<script src="weather.js"></script>
+</body>
+</html>

@@ -69,6 +69,7 @@ The app bundles its font, so the TV and a desktop browser look the same: `app/fo
 | 指針     | `analog`    | Analog face, time, date, weather line                                  |
 | 氛圍     | `ambient`   | Clock on a very dark tint that follows weather and day/night           |
 | 電影感   | `cinematic` | Big thin clock, date, one weather line, over a layered film-like scene |
+| 三花貓   | `cat`       | A pixel calico cat living on the clock, over the 電影感 scene          |
 
 | Key          | Action                              |
 | ------------ | ----------------------------------- |
@@ -76,22 +77,41 @@ The app bundles its font, so the TV and a desktop browser look the same: `app/fo
 | Up / Down    | Brightness +/- 10% (30%-100%)       |
 | OK           | Show the current theme name         |
 
-Every theme animates the weather on a canvas behind the clock (`src/effects/particles.ts`): rain and storm streaks (a storm adds a rare, very soft flash), snow, twinkling stars on clear nights, faint light rays on clear days, layered, flat-bottomed clouds drifting slowly for cloudy and fog (fog as wider, lower bands), and partly cloudy as its own thing (a few clouds with light rays by day, or about 40 stars with clouds by night). The effect follows the forecast's current weather and day/night; without a forecast nothing animates. It is deliberately dim and OLED-safe: peak alpha per kind is capped (0.12 to 0.7, thin particles and soft clouds only), nothing stays put (stars respawn elsewhere every 1 to 3 minutes), and it is capped at about 30 fps. 氛圍 shows it at full strength (and is the only theme with the tinted backdrop); the pure-black themes (極簡, 今日預報, 指針) show it at the same strength (an earlier 60% was invisible on a real TV).
+Every theme but 電影感 and 三花貓 (which share the scene below) animates the weather on a canvas behind the clock (`src/effects/particles.ts`): rain and storm streaks (a storm adds a rare, very soft flash), snow, twinkling stars on clear nights, faint light rays on clear days, layered, flat-bottomed clouds drifting slowly for cloudy and fog (fog as wider, lower bands), and partly cloudy as its own thing (a few clouds with light rays by day, or about 40 stars with clouds by night). The effect follows the forecast's current weather and day/night; without a forecast nothing animates. It is deliberately dim and OLED-safe: peak alpha per kind is capped (0.12 to 0.7, thin particles and soft clouds only), nothing stays put (stars respawn elsewhere every 1 to 3 minutes), and it is capped at about 30 fps. 氛圍 shows it at full strength (and is the only theme with the tinted backdrop); the pure-black themes (極簡, 今日預報, 指針) show it at the same strength (an earlier 60% was invisible on a real TV).
 
 ### 電影感 (cinematic)
 
 The fifth theme, for when the others get boring: the same clock and weather, but the scene behind it is a richer canvas one, ported from the `v1-cinematic` demo (see Demos below), in `src/effects/cinematic.ts`. Rain in three depth layers with ground splashes, layered drifting clouds, swaying fog bands, three-layer snow with wind gusts, twinkling stars with a dim moon and a shooting star, a soft sun with two counter-rotating ray layers and dust motes, and a double-pulse lightning flash with a thin bolt. All timings are realistic, not the demo's: lightning every 20 to 60 s (storm only), a shooting star every 15 to 45 s (clear or partly cloudy night only). It follows the forecast like the other themes (and the dev panel's weather selector / `?fx=`).
 
-- **One engine at a time.** While this theme is active its scene draws on the `#effects` canvas _instead of_ the regular particles scene, and the meteors layer is off (it has its own shooting star); switching to any other theme restores both.
+- **One engine at a time.** While this theme (or 三花貓) is active its scene draws on the `#effects` canvas _instead of_ the regular particles scene, and the meteors layer is off (it has its own shooting star); switching to any other theme restores both.
 - **Dim.** Alpha caps (times the usual intensity): rain 0.40, clouds 0.18, fog 0.20, snow 0.55, stars 0.70, lightning flash 0.10, shooting star 0.45.
 - **Reduced motion and `?freeze=1`:** the scene is off (an empty canvas, not a frozen frame: a still sun glow would sit on the panel all day). The clock and weather line are unaffected. The dev panel's 強制動畫 turns it back on.
 - The text is a normal content-sized block, so the one-minute zone relocation moves it like every other theme.
+
+### 三花貓 (cat)
+
+The sixth theme: a pixel-art calico naps in a bed to the right of a big clock, and every 3 to 5 minutes gets up, walks on top of the digits, acts out the weather and goes back to bed. The background is the 電影感 scene, and the cat reacts to its lightning and shooting stars.
+
+| Weather       | What the cat does                                                        |
+| ------------- | ------------------------------------------------------------------------ |
+| Clear day     | Yawns, lies on the digits in sunglasses, rolls over                      |
+| Clear night   | Wears a nightcap, sits and waits for a shooting star                     |
+| Partly cloudy | Bats a small cloud until it bursts, then lies down                       |
+| Cloudy        | Plays with a ball of yarn and knocks it off the end                      |
+| Rain          | Walks out with an umbrella, then comes back and pulls up the blanket     |
+| Storm         | Waits for the lightning, is startled, dashes to bed and hides            |
+| Snow          | Sits while snow piles on its head, then shakes it off and hurries to bed |
+| Fog           | Creeps out with a lantern, fading into the fog                           |
+
+- An act lasts at most 55 s and starts at :33 to :35 of a minute, just after the relocation at :30, so the screen never jumps under a walking cat. The first one, about 6 s after the theme appears, does not wait for :33 if there is time for it.
+- Reduced motion and `?freeze=1`: one still frame of the cat asleep in bed, no scene behind.
+- Dev only: `?cat=eager` (localhost or `?dev=1`) runs the acts back to back with 4 s naps.
 
 ### Fancy effects
 
 Four more effects, inspired by [Magic UI](https://magicui.design) (meteors, shimmer, orbiting circles, blur-fade) but plain CSS keyframes on `transform` and `opacity` (blur only on the small `#content` entrance): no React, no Motion. All are dim, moving, and off under reduced motion and `?freeze=1`. The TV runs all four.
 
-- **Meteors** (`src/effects/meteors.ts`, `#meteors` layer between `#effects` and `#stage`): on a clear or partly cloudy night (the shown forecast, or the dev weather preview) in every theme, one shooting star every 8 to 25 s: a 1 to 2 px line with a gradient tail, starting along the top or right edge, travelling 600 to 900 px down and to the left in 1.2 to 1.8 s, then removed. Head alpha is at most 0.35, times the theme's intensity (the same as the weather canvas, 1 on every theme now).
+- **Meteors** (`src/effects/meteors.ts`, `#meteors` layer between `#effects` and `#stage`): on a clear or partly cloudy night (the shown forecast, or the dev weather preview) in every theme but 電影感 and 三花貓, one shooting star every 8 to 25 s: a 1 to 2 px line with a gradient tail, starting along the top or right edge, travelling 600 to 900 px down and to the left in 1.2 to 1.8 s, then removed. Head alpha is at most 0.35, times the theme's intensity (the same as the weather canvas, 1 on every theme now).
 - **Shimmer** (`src/effects/shimmer.ts`): every 20 to 60 s a soft glow (peak alpha 0.25, 1.6 s) sweeps once across the date line and the big temperature (`.shimmer` elements, `.shimmer::after`). It is scheduled on its own timer and applied to whatever `.shimmer` elements exist at that moment, so the once-a-minute `innerHTML` rebuild does not matter.
 - **Orbiting dots** (`orbit` in `src/icons.ts`): three 3.5 px dots (alpha 0.4) circle the main weather icon of 極簡, 指針 and 今日預報, one rotation every 18, 24 (the other way) and 30 s. They loop forever, so `syncLoops` (`src/anim.ts`) puts them back on the page clock after each rebuild and they never jump. 氛圍 and the hourly strip have none.
 - **Blur-fade**: the theme-switch entrance is opacity 0 to 1, blur 8 px to 0 and 8 px up over 500 ms (the leaving animation is unchanged), and the block also blur-fades back in after a relocation jump.
@@ -117,7 +137,7 @@ Offline URL using the bundled fixture:
 
     http://localhost:5173/?weather=/fixture.json&theme=forecast
 
-Query parameters: `theme` (a theme id), `weather` (forecast URL) and, dev only, `freeze` / `now` (see Freeze below) and `fx` to force the effect, in any theme: `rain`, `storm`, `snow`, `cloudy`, `partly`, `fog`, `clear-day` or `clear-night` (append `-day` or `-night` to pick the daypart, e.g. `partly-night`).
+Query parameters: `theme` (a theme id), `weather` (forecast URL) and, dev only, `freeze` / `now` (see Freeze below) and `fx` to force the effect, in any theme: `rain`, `storm`, `snow`, `cloudy`, `partly`, `fog`, `clear-day` or `clear-night` (append `-day` or `-night` to pick the daypart, e.g. `partly-night`). `cat=eager` (dev only) is for the cat theme, see 三花貓 above.
 
 ### Styling
 
@@ -146,6 +166,8 @@ Add `?dev=1` to get it on another host (e.g. a phone on the LAN) and `?dev=0` to
 ## Demos
 
 `demos/weather/` holds four standalone weather-scene demos that were built before the app themes (open `demos/weather/index.html`; no build). They are reference material, kept for later: excluded from lint and from the build, and not part of the packaged app. 電影感 is the first one ported into a theme. See [`demos/weather/README.md`](demos/weather/README.md) for what each is, their status and how to port another.
+
+`demos/cat/` holds the pixel-art calico studies (beds, a weather theatre and the cat on a clock) that 三花貓 was ported from; see [`demos/cat/README.md`](demos/cat/README.md).
 
 ## Install on the TV
 
@@ -194,7 +216,7 @@ data:
   payload:
     id: dev.ryanrs.ambient
     params:
-      theme: minimal
+      theme: minimal # or any other id in the theme table, e.g. cat
 ```
 
 If the app is already running, `theme` is applied through the `webOSRelaunch` event.
